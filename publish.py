@@ -146,8 +146,18 @@ def publish(day):
                  {"media_type": "CAROUSEL", "children": ",".join(children),
                   "caption": caption, "access_token": IG_TOKEN})["id"]
     wait_ready(c)
-    media_id = http("POST", f"{IG}/{uid}/media_publish",
-                    {"creation_id": c, "access_token": IG_TOKEN})["id"]
+    media_id = None
+    for attempt in range(8):
+        try:
+            media_id = http("POST", f"{IG}/{uid}/media_publish",
+                            {"creation_id": c, "access_token": IG_TOKEN})["id"]
+            break
+        except Exception as e:
+            # Instagram иногда отвечает 9007 «Media ID is not available», хотя контейнер FINISHED
+            if "9007" not in str(e) or attempt == 7:
+                raise
+            print(f"Медиа ещё не готово, жду 20 с (попытка {attempt + 1})")
+            time.sleep(20)
     link = http("GET", f"{IG}/{media_id}",
                 {"fields": "permalink", "access_token": IG_TOKEN}).get("permalink", "")
     with open(os.path.join(folder, "published.txt"), "w") as fh:
