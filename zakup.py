@@ -11,6 +11,7 @@ import re
 import sys
 import urllib.parse
 import urllib.request
+import urllib.error
 
 TG = os.environ["ZAKUP_TG_TOKEN"]
 CHAT = os.environ.get("ZAKUP_CHAT_ID") or open("tg_chat_id.txt").read().strip()
@@ -43,7 +44,6 @@ def parse(page):
 
 
 def test():
-    send("✅ Бот госзакупок подключён. Скоро начну присылать лоты.")
     try:
         page = fetch({"filter[name]": "рукав", "count_record": "10"})
         lots = parse(page)
@@ -52,8 +52,15 @@ def test():
         for l in lots[:3]:
             print(l["cells"], l["url"])
     except Exception as e:
-        send(f"⚠️ Портал goszakup недоступен из GitHub: {type(e).__name__}")
         print("ERR", repr(e))
+    for u in ["https://ows.goszakup.gov.kz/v3", "https://goszakup.gov.kz/ru", "https://www.goszakup.gov.kz"]:
+        try:
+            r = urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=20)
+            print("REACH", u, r.status)
+        except urllib.error.HTTPError as e:
+            print("REACH", u, "HTTP", e.code)
+        except Exception as e:
+            print("NOREACH", u, repr(e))
 
 
 def daily():
