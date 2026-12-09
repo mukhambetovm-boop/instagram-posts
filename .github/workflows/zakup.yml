@@ -1,0 +1,39 @@
+name: Госзакупки
+
+on:
+  schedule:
+    # каждый день в 9:00 по Астане (04:00 UTC)
+    - cron: "0 4 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "test или daily"
+        default: "test"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: zakup
+  cancel-in-progress: false
+
+jobs:
+  zakup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Поиск лотов
+        env:
+          ZAKUP_TG_TOKEN: ${{ secrets.ZAKUP_TG_TOKEN }}
+        run: python zakup.py ${{ github.event.inputs.mode || 'daily' }}
+      - name: Запомнить просмотренные лоты
+        run: |
+          git config user.name "zakup-bot"
+          git config user.email "zakup-bot@users.noreply.github.com"
+          git add zakup_seen.json 2>/dev/null || true
+          git diff --cached --quiet && exit 0
+          git commit -m "Госзакупки: просмотренные лоты"
+          git pull --rebase -q && git push
